@@ -1,0 +1,11 @@
+# Secrets & local environment
+.env
+**/.env
+*.key
+
+# Vercel & Python runtime caches
+.vercel/
+.venv/
+**/__pycache__/
+*.pyc
+*.log
