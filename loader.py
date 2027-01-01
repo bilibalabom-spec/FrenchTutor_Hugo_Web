@@ -4,6 +4,8 @@ import re
 from pathlib import Path
 from typing import Any
 
+from embedded_assets import HUGO_PROMPT, TEXT_FILES
+
 ROOT_DIR = Path(__file__).resolve().parent
 MATERIALS_DIR = ROOT_DIR / "01_materials"
 TEXTS_DIR = MATERIALS_DIR / "texts"
@@ -12,10 +14,21 @@ HUGO_PROMPT_PATH = PROMPT_DIR / "hugo_prompt.md"
 
 
 def load_system_prompt() -> str:
-    """Strictly read ONLY 02_system_prompt/hugo_prompt.md (read-only for Vercel Serverless)."""
-    if not HUGO_PROMPT_PATH.exists():
-        raise FileNotFoundError(f"Missing prompt file: {HUGO_PROMPT_PATH}")
-    return HUGO_PROMPT_PATH.read_text(encoding="utf-8").strip()
+    """Read 02_system_prompt/hugo_prompt.md with embedded fallback for Vercel Serverless."""
+    if HUGO_PROMPT_PATH.exists():
+        return HUGO_PROMPT_PATH.read_text(encoding="utf-8").strip()
+    return HUGO_PROMPT.strip()
+
+
+def _read_text_material(filename: str) -> str:
+    path = TEXTS_DIR / filename
+    if path.exists():
+        return path.read_text(encoding="utf-8")
+    return TEXT_FILES.get(filename, "")
+
+
+def _material_exists(filename: str) -> bool:
+    return (TEXTS_DIR / filename).exists() or filename in TEXT_FILES
 
 
 def _clean_text(raw: str) -> str:
@@ -68,7 +81,7 @@ def _parse_text_lesson(
     excerpt_range: str,
 ) -> dict[str, Any]:
     path = TEXTS_DIR / filename
-    raw = path.read_text(encoding="utf-8") if path.exists() else ""
+    raw = _read_text_material(filename)
     clean = _clean_text(raw)
     lines = [ln.strip() for ln in clean.splitlines() if ln.strip() and not ln.strip().startswith("#")]
     title = lines[0] if lines else default_title
@@ -84,7 +97,7 @@ def _parse_text_lesson(
         "source_work": source_work,
         "chapter_title": chapter_title,
         "excerpt_range": excerpt_range,
-        "source_file": str(path.relative_to(ROOT_DIR)).replace("\\", "/"),
+        "source_file": f"01_materials/texts/{filename}",
         "youtube_url": None,
         "youtube_id": None,
         "segments": [
@@ -121,7 +134,7 @@ def _parse_youtube_lesson(
     excerpt_range: str,
 ) -> dict[str, Any]:
     path = TEXTS_DIR / filename
-    raw = path.read_text(encoding="utf-8") if path.exists() else ""
+    raw = _read_text_material(filename)
     youtube_url = f"https://www.youtube.com/watch?v={youtube_id}"
 
     segments: list[dict[str, Any]] = []
@@ -170,7 +183,7 @@ def _parse_youtube_lesson(
         "source_work": source_work,
         "chapter_title": chapter_title,
         "excerpt_range": excerpt_range,
-        "source_file": str(path.relative_to(ROOT_DIR)).replace("\\", "/"),
+        "source_file": f"01_materials/texts/{filename}",
         "youtube_url": youtube_url,
         "youtube_id": youtube_id,
         "segments": segments,
@@ -318,7 +331,7 @@ def load_all_lessons() -> list[dict[str, Any]]:
 
     lessons: list[dict[str, Any]] = []
     for fname, fn in builders:
-        if (TEXTS_DIR / fname).exists():
+        if _material_exists(fname):
             lessons.append(fn())
     return lessons
 

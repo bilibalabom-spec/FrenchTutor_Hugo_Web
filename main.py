@@ -13,6 +13,7 @@ from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel
 
+from embedded_assets import INDEX_HTML
 from gemini_service import (
     DEFAULT_MODEL,
     DETAILED_MODEL,
@@ -51,7 +52,7 @@ class QuizGenerateRequest(BaseModel):
 async def root_page() -> HTMLResponse:
     if PUBLIC_INDEX_PATH.exists():
         return HTMLResponse(PUBLIC_INDEX_PATH.read_text(encoding="utf-8"))
-    return HTMLResponse("<h1>Hugo Web API Ready</h1>")
+    return HTMLResponse(INDEX_HTML)
 
 
 @app.get("/favicon.ico")
@@ -71,7 +72,7 @@ async def api_config() -> dict[str, Any]:
         "voice": HUGO_VOICE,
         "default_voice_id": DEFAULT_VOICE_ID,
         "voice_presets": list_voice_presets(),
-        "prompt_source": str(HUGO_PROMPT_PATH.relative_to(ROOT_DIR)).replace("\\", "/"),
+        "prompt_source": "02_system_prompt/hugo_prompt.md",
     }
 
 
