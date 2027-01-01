@@ -42,7 +42,7 @@ def resolve_api_key(user_api_key: str | None = None, access_code: str | None = N
     server_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
     if server_key:
         expected_code = (os.getenv("APP_ACCESS_CODE") or "").strip()
-        if expected_code and (access_code or "").strip() != expected_code:
+        if expected_code and (access_code or "").strip().lower() != expected_code.lower():
             raise PermissionError(
                 "此網頁啟用了站長邀請碼保護。請點右上角「⚙ 設定金鑰」輸入站長給你的邀請碼，或貼上你自己的免費 Google AI Studio 金鑰。"
             )
