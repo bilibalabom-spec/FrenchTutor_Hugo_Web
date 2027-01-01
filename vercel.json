@@ -3,7 +3,7 @@
   "functions": {
     "main.py": {
       "maxDuration": 30,
-      "includeFiles": "{01_materials,02_system_prompt,public}/**"
+      "includeFiles": "{01_materials/**,02_system_prompt/**,public/**,loader.py,tts_service.py,gemini_service.py}"
     }
   }
 }
