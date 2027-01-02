@@ -70,6 +70,51 @@ def _split_sentences(text: str) -> list[str]:
     return phrases
 
 
+def _group_paragraphs_into_parts(
+    lesson_id: str,
+    paragraphs: list[str],
+    target_chars: int = 1250,
+) -> list[dict[str, Any]]:
+    """Group full-story paragraphs into balanced ~8-12 phrase practice parts."""
+    if not paragraphs:
+        return []
+
+    groups: list[list[str]] = []
+    cur: list[str] = []
+    cur_len = 0
+    for para in paragraphs:
+        if cur and cur_len + len(para) > target_chars:
+            groups.append(cur)
+            cur = [para]
+            cur_len = len(para)
+        else:
+            cur.append(para)
+            cur_len += len(para)
+    if cur:
+        groups.append(cur)
+
+    # Merge a tiny trailing part into the previous part
+    if len(groups) > 1 and sum(len(x) for x in groups[-1]) < 450:
+        groups[-2].extend(groups[-1])
+        groups.pop()
+
+    segments: list[dict[str, Any]] = []
+    for i, grp in enumerate(groups, 1):
+        joined = " ".join(grp)
+        sents = _split_sentences(joined)
+        segments.append(
+            {
+                "id": f"{lesson_id}_part_{i}",
+                "label": f"第 {i} 部分（{len(sents)} 句）",
+                "timestamp": None,
+                "start_seconds": 0,
+                "text": joined,
+                "sentences": sents,
+            }
+        )
+    return segments
+
+
 def _parse_text_lesson(
     lesson_id: str,
     code: str,
@@ -80,13 +125,13 @@ def _parse_text_lesson(
     chapter_title: str,
     excerpt_range: str,
 ) -> dict[str, Any]:
-    path = TEXTS_DIR / filename
     raw = _read_text_material(filename)
     clean = _clean_text(raw)
     lines = [ln.strip() for ln in clean.splitlines() if ln.strip() and not ln.strip().startswith("#")]
     title = lines[0] if lines else default_title
-    body = " ".join(lines[1:]) if len(lines) > 1 else clean
-    sentences = _split_sentences(body)
+    paragraphs = lines[1:] if len(lines) > 1 else ([clean] if clean else [])
+    segments = _group_paragraphs_into_parts(lesson_id, paragraphs)
+    total_words = sum(len(p.split()) for p in paragraphs)
 
     return {
         "id": lesson_id,
@@ -96,20 +141,13 @@ def _parse_text_lesson(
         "type": "text",
         "source_work": source_work,
         "chapter_title": chapter_title,
-        "excerpt_range": excerpt_range,
+        "excerpt_range": f"完整全文（共 {len(paragraphs)} 段 · 約 {total_words} 字 · 切為 {len(segments)} 個口說部分）",
         "source_file": f"01_materials/texts/{filename}",
         "youtube_url": None,
         "youtube_id": None,
-        "segments": [
-            {
-                "id": f"{lesson_id}_full",
-                "label": f"全文節錄（共 {len(sentences)} 個呼吸短句）",
-                "timestamp": None,
-                "start_seconds": 0,
-                "text": body,
-                "sentences": sentences,
-            }
-        ],
+        "full_paragraphs": paragraphs,
+        "total_words": total_words,
+        "segments": segments,
     }
 
 
@@ -174,6 +212,9 @@ def _parse_youtube_lesson(
             }
         )
 
+    full_paragraphs = [f"{s['label']}：{s['text']}" for s in segments if s.get("text")]
+    total_words = sum(len(s["text"].split()) for s in segments if s.get("text"))
+
     return {
         "id": lesson_id,
         "code": code,
@@ -186,6 +227,8 @@ def _parse_youtube_lesson(
         "source_file": f"01_materials/texts/{filename}",
         "youtube_url": youtube_url,
         "youtube_id": youtube_id,
+        "full_paragraphs": full_paragraphs,
+        "total_words": total_words,
         "segments": segments,
     }
 
